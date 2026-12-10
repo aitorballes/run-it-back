@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useI18n, fmtNumber } from '../i18n/core'
+import { useHideMoney, MASK } from '../lib/hideMoney'
 import { fetchLiveTournaments, createLiveTournament, ensureLiveTournamentRow } from '../lib/db'
 import { defaultStructure, levelAt, parseChips, advanceClock, inBigBlinds, typeChips, typeMoney, parseMoney } from '../lib/liveTournament'
 import { getCachedList, cacheList } from '../lib/liveOffline'
@@ -118,6 +119,7 @@ export default function LiveTournaments() {
   const finished = list?.filter(x => x.status === 'finished') ?? []
 
   // Results of finished tournaments, per currency: buy-ins (with rebuys), prizes, net and cashes
+  const [hideMoney] = useHideMoney()
   const summary = useMemo(() => {
     const by = new Map()
     for (const x of list ?? []) {
@@ -229,13 +231,13 @@ export default function LiveTournaments() {
               return (
                 <div key={r.currency} style={sm.grid}>
                   <SumCell label={t('live.summary.tournaments')} value={fmtNumber(r.count)} />
-                  <SumCell label={t('live.summary.invested')} value={`${fmtNumber(r.invested)}${r.currency}`} />
-                  <SumCell label={t('live.summary.prizes')} value={`${fmtNumber(r.prizes)}${r.currency}`} />
-                  <SumCell label={t('live.summary.net')} value={`${net > 0 ? '+' : ''}${fmtNumber(net)}${r.currency}`}
-                    color={net >= 0 ? '#50d080' : '#e07070'} />
+                  <SumCell label={t('live.summary.invested')} value={hideMoney ? MASK : `${fmtNumber(r.invested)}${r.currency}`} />
+                  <SumCell label={t('live.summary.prizes')} value={hideMoney ? MASK : `${fmtNumber(r.prizes)}${r.currency}`} />
+                  <SumCell label={t('live.summary.net')} value={hideMoney ? MASK : `${net > 0 ? '+' : ''}${fmtNumber(net)}${r.currency}`}
+                    color={hideMoney ? undefined : net >= 0 ? '#50d080' : '#e07070'} />
                   <SumCell label={t('live.summary.itm')} value={`${r.cashes}/${r.count} · ${Math.round((r.cashes / r.count) * 100)}%`} />
-                  <SumCell label="ROI" value={r.invested ? `${net > 0 ? '+' : ''}${Math.round((net / r.invested) * 100)}%` : '—'}
-                    color={net >= 0 ? '#50d080' : '#e07070'} />
+                  <SumCell label="ROI" value={hideMoney ? MASK : r.invested ? `${net > 0 ? '+' : ''}${Math.round((net / r.invested) * 100)}%` : '—'}
+                    color={hideMoney ? undefined : net >= 0 ? '#50d080' : '#e07070'} />
                 </div>
               )
             })}
@@ -263,7 +265,7 @@ export default function LiveTournaments() {
                     {x.status === 'running'
                       ? <RunningInfo x={x} t={t} />
                       : x.finish_position
-                        ? <>{t('live.finish.position', { pos: x.finish_position })}{x.prize_won > 0 && <span style={{ color: '#50d080', fontWeight: 700 }}> · {fmtNumber(x.prize_won)}{x.currency}</span>}</>
+                        ? <>{t('live.finish.position', { pos: x.finish_position })}{x.prize_won > 0 && <span style={{ color: '#50d080', fontWeight: 700 }}> · {hideMoney ? MASK : `${fmtNumber(x.prize_won)}${x.currency}`}</span>}</>
                         : '—'}
                   </div>
                 </div>

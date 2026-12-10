@@ -6,6 +6,7 @@ import {
   formatMoney, formatRoi, moneyColor,
 } from '../lib/bankroll'
 import { typeMoney, parseMoney } from '../lib/liveTournament'
+import { MASK } from '../lib/hideMoney'
 
 const PLATFORM_NAMES = { ggpoker: 'GGPoker', winamax: 'Winamax', '888poker': '888poker', coinpoker: 'CoinPoker', ipoker: 'iPoker', pokerstars: 'PokerStars' }
 
@@ -15,7 +16,7 @@ const todayISO = () => {
 }
 
 // Bankroll strip on top of the Dashboard list: balance, this month and a small evolution chart
-export default function BankrollStrip({ userId, tournaments, liveLinks, bankroll, onChange, isMobile }) {
+export default function BankrollStrip({ userId, tournaments, liveLinks, bankroll, onChange, isMobile, hidden }) {
   const { t } = useI18n()
   const [modal, setModal] = useState(null) // 'movement' | 'settings'
   const settings = bankroll.settings
@@ -37,17 +38,17 @@ export default function BankrollStrip({ userId, tournaments, liveLinks, bankroll
           <>
             <div style={s.block}>
               <div style={s.label}>{t('bankroll.title')}</div>
-              <div style={{ ...s.balance, fontSize: isMobile ? 22 : 26 }}>{formatMoney(data.balance, main)}</div>
+              <div style={{ ...s.balance, fontSize: isMobile ? 22 : 26 }}>{hidden ? MASK : formatMoney(data.balance, main)}</div>
             </div>
             <div style={s.block}>
               <div style={s.label}>{t('bankroll.thisMonth')}</div>
-              <div style={{ ...s.value, color: moneyColor(data.monthNet) }}>{formatMoney(data.monthNet, main, { sign: true })}</div>
+              <div style={{ ...s.value, color: hidden ? '#4a7090' : moneyColor(data.monthNet) }}>{hidden ? MASK : formatMoney(data.monthNet, main, { sign: true })}</div>
             </div>
             <div style={s.block}>
               <div style={s.label}>{t('bankroll.monthRoi')}</div>
-              <div style={{ ...s.value, color: moneyColor(data.monthRoi ?? 0) }}>{formatRoi(data.monthRoi)}</div>
+              <div style={{ ...s.value, color: hidden ? '#4a7090' : moneyColor(data.monthRoi ?? 0) }}>{hidden ? MASK : formatRoi(data.monthRoi)}</div>
             </div>
-            {!isMobile && <Sparkline series={data.series} />}
+            {!isMobile && !hidden && <Sparkline series={data.series} />}
             <div style={{ display: 'flex', gap: 8, marginLeft: isMobile ? 0 : 'auto', width: isMobile ? '100%' : 'auto' }}>
               <button style={{ ...s.btn, flex: isMobile ? 1 : 'none' }} onClick={() => setModal('movement')}>{t('bankroll.movement')}</button>
               <button style={s.iconBtn} onClick={() => setModal('settings')} title={t('bankroll.settings')} aria-label={t('bankroll.settings')}>
@@ -74,6 +75,7 @@ export default function BankrollStrip({ userId, tournaments, liveLinks, bankroll
         <MovementModal
           userId={userId}
           bankroll={bankroll}
+          hidden={hidden}
           onClose={() => setModal(null)}
           onChange={onChange}
         />
@@ -223,7 +225,7 @@ function SettingsModal({ userId, settings, platforms, onClose, onSaved }) {
 
 const KINDS = ['deposit', 'withdrawal', 'adjustment']
 
-function MovementModal({ userId, bankroll, onClose, onChange }) {
+function MovementModal({ userId, bankroll, hidden, onClose, onChange }) {
   const { t } = useI18n()
   const settings = bankroll.settings
   const main = mainCurrency(settings)
@@ -308,8 +310,8 @@ function MovementModal({ userId, bankroll, onClose, onChange }) {
                 <div style={s.listDate}>{new Date(`${m.date}T00:00:00`).toLocaleDateString(getLocale())}</div>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ ...s.listAmount, color: moneyColor(Number(m.amount)) }}>{formatMoney(m.amount, m.currency, { sign: true })}</div>
-                {m.currency !== main && (
+                <div style={{ ...s.listAmount, color: hidden ? '#4a7090' : moneyColor(Number(m.amount)) }}>{hidden ? MASK : formatMoney(m.amount, m.currency, { sign: true })}</div>
+                {m.currency !== main && !hidden && (
                   <div style={s.listDate}>≈ {formatMoney(Number(m.amount) * rateOf(m.currency, settings), main, { sign: true })}</div>
                 )}
               </div>

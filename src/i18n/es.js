@@ -183,6 +183,8 @@ export default {
     handsLabel: 'Manos',
     durationLabel: 'Duración',
     money: {
+      hide: 'Ocultar importes',
+      show: 'Mostrar importes',
       invested: 'Invertido',
       prizes: 'Premios',
       converted: 'Varias monedas: convertido a tu moneda principal',

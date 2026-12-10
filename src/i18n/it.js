@@ -182,6 +182,8 @@ export default {
     handsLabel: 'Mani',
     durationLabel: 'Durata',
     money: {
+      hide: 'Nascondi importi',
+      show: 'Mostra importi',
       invested: 'Investito',
       prizes: 'Premi',
       converted: 'Più valute: convertito nella tua valuta principale',

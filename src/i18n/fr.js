@@ -182,6 +182,8 @@ export default {
     handsLabel: 'Mains',
     durationLabel: 'Durée',
     money: {
+      hide: 'Masquer les montants',
+      show: 'Afficher les montants',
       invested: 'Investi',
       prizes: 'Gains',
       converted: 'Plusieurs devises : converti dans ta devise principale',

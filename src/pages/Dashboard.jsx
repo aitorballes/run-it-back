@@ -17,6 +17,7 @@ import { supportsFolderAccess, listLinkedFolders, saveLinkedFolder, removeLinked
 import { importHandHistories, fetchTournaments, deleteTournament, generateShareToken, fetchHandsByIds, fetchAllUserListHandIds, fetchLiveIdsByTournamentDbId, fetchBankroll } from '../lib/db'
 import { summarize, formatMoney as formatCurrency, formatRoi, moneyColor } from '../lib/bankroll'
 import BankrollStrip from '../components/BankrollStrip'
+import { useHideMoney, MASK } from '../lib/hideMoney'
 import StudyModal from '../components/StudyModal'
 import OnboardingTour from '../components/OnboardingTour'
 import Avatar from '../components/Avatar'
@@ -261,6 +262,7 @@ export default function Dashboard() {
 
   const [tournaments,   setTournaments]   = useState([])
   const [liveLinks,     setLiveLinks]     = useState(() => new Map()) // tournaments.id → { id, status, currency } of its live tournament
+  const [hideMoney,     toggleHideMoney]  = useHideMoney()
   const [bankroll,      setBankroll]      = useState(null) // { settings, movements } — null if the tables don't exist yet
   const [loading,       setLoading]       = useState(true)
   const [uploading,     setUploading]     = useState(false)
@@ -943,6 +945,23 @@ export default function Dashboard() {
             ))}
           </div>
           <div style={s.headerRight}>
+            <button style={s.eyeBtn} onClick={toggleHideMoney}
+              title={t(hideMoney ? 'dashboard.money.show' : 'dashboard.money.hide')}
+              aria-label={t(hideMoney ? 'dashboard.money.show' : 'dashboard.money.hide')} aria-pressed={hideMoney}>
+              {hideMoney ? (
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                  <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+                  <line x1="1" y1="1" x2="23" y2="23" />
+                </svg>
+              ) : (
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              )}
+            </button>
             <button style={s.liveBtn} onClick={() => navigate('/live')} title={t('live.title')}>
               <span style={s.liveDot} />{!isMobile && t('live.navButton')}
             </button>
@@ -1041,6 +1060,7 @@ export default function Dashboard() {
                 bankroll={bankroll}
                 onChange={setBankroll}
                 isMobile={isMobile}
+                hidden={hideMoney}
               />
             )}
             <div style={s.listHeader}>
@@ -1119,9 +1139,9 @@ export default function Dashboard() {
                         {/* Session context menu */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           {money.count > 0 && (
-                            <span style={{ ...s.sessionNet, fontSize: isMobile ? 15 : 17, color: moneyColor(money.net) }}
+                            <span style={{ ...s.sessionNet, fontSize: isMobile ? 15 : 17, color: hideMoney ? '#4a7090' : moneyColor(money.net) }}
                               title={money.converted ? t('dashboard.money.converted') : undefined}>
-                              {money.converted ? '≈ ' : ''}{formatCurrency(money.net, money.currency, { sign: true })}
+                              {hideMoney ? MASK : <>{money.converted ? '≈ ' : ''}{formatCurrency(money.net, money.currency, { sign: true })}</>}
                             </span>
                           )}
                           <div style={{ position: 'relative' }}>
@@ -1172,9 +1192,9 @@ export default function Dashboard() {
                       {(money.count > 0 || money.unknown > 0 || money.pending > 0) && (
                         <div style={{ ...s.sessionMoney, fontSize: isMobile ? 11 : 12 }}>
                           {money.count > 0 && <>
-                            <span>{t('dashboard.money.invested')} <b style={s.sessionMoneyValue}>{formatCurrency(money.invested, money.currency)}</b></span>
-                            <span>{t('dashboard.money.prizes')} <b style={s.sessionMoneyValue}>{formatCurrency(money.prizes, money.currency)}</b></span>
-                            <span>ROI <b style={{ ...s.sessionMoneyValue, color: moneyColor(money.net) }}>{formatRoi(money.roi)}</b></span>
+                            <span>{t('dashboard.money.invested')} <b style={s.sessionMoneyValue}>{hideMoney ? MASK : formatCurrency(money.invested, money.currency)}</b></span>
+                            <span>{t('dashboard.money.prizes')} <b style={s.sessionMoneyValue}>{hideMoney ? MASK : formatCurrency(money.prizes, money.currency)}</b></span>
+                            <span>ROI <b style={{ ...s.sessionMoneyValue, color: hideMoney ? undefined : moneyColor(money.net) }}>{hideMoney ? MASK : formatRoi(money.roi)}</b></span>
                             <span>ITM <b style={s.sessionMoneyValue}>{money.cashes}/{money.count}</b></span>
                           </>}
                           {money.pending > 0 && <span style={{ color: '#5a8aaa' }}>{t('dashboard.money.pending', { n: money.pending })}</span>}
@@ -1212,10 +1232,10 @@ export default function Dashboard() {
                                   </span>
                                 )}
                                 {tour.prize_won > 0 && (
-                                  <span style={s.rowPrize}>+{formatMoney(tour.prize_won)}</span>
+                                  <span style={s.rowPrize}>{hideMoney ? MASK : `+${formatMoney(tour.prize_won)}`}</span>
                                 )}
                                 {tour.bounty_won > 0 && (
-                                  <span style={s.rowBounty}>KO {formatMoney(tour.bounty_won)}</span>
+                                  <span style={s.rowBounty}>KO {hideMoney ? MASK : formatMoney(tour.bounty_won)}</span>
                                 )}
                               </div>
                             </div>
@@ -1832,6 +1852,21 @@ const s = {
   },
   userMenuName: { fontSize: 13, fontWeight: 800, color: '#e0ecff' },
   userMenuEmail: { fontSize: 11, color: '#3a5a7a', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  eyeBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 34,
+    height: 34,
+    boxSizing: 'border-box',
+    background: 'none',
+    border: '1px solid #1a3048',
+    borderRadius: 8,
+    color: '#5a8aaa',
+    padding: 0,
+    cursor: 'pointer',
+    flexShrink: 0,
+  },
   helpBtn: {
     background: 'none',
     border: '1px solid #1a3048',

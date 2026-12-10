@@ -182,6 +182,8 @@ export default {
     handsLabel: 'Hände',
     durationLabel: 'Dauer',
     money: {
+      hide: 'Beträge ausblenden',
+      show: 'Beträge anzeigen',
       invested: 'Investiert',
       prizes: 'Gewinne',
       converted: 'Mehrere Währungen: in deine Hauptwährung umgerechnet',
