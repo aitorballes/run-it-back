@@ -14,7 +14,9 @@ import { useAuth } from '../context/AuthContext'
 import { parseFile } from '../lib/parser'
 import { isUploadable, expandUploads, filesFromDrop } from '../lib/uploadFiles'
 import { supportsFolderAccess, listLinkedFolders, saveLinkedFolder, removeLinkedFolder, pickFolder, ensurePermission, collectTxtFiles } from '../lib/folderSync'
-import { importHandHistories, fetchTournaments, deleteTournament, generateShareToken, fetchHandsByIds, fetchAllUserListHandIds, fetchLiveIdsByTournamentDbId } from '../lib/db'
+import { importHandHistories, fetchTournaments, deleteTournament, generateShareToken, fetchHandsByIds, fetchAllUserListHandIds, fetchLiveIdsByTournamentDbId, fetchBankroll } from '../lib/db'
+import { summarize, formatMoney as formatCurrency, formatRoi, moneyColor } from '../lib/bankroll'
+import BankrollStrip from '../components/BankrollStrip'
 import StudyModal from '../components/StudyModal'
 import OnboardingTour from '../components/OnboardingTour'
 import Avatar from '../components/Avatar'
@@ -258,7 +260,8 @@ export default function Dashboard() {
   const isAutoScrolling = useRef(false)
 
   const [tournaments,   setTournaments]   = useState([])
-  const [liveLinks,     setLiveLinks]     = useState(() => new Map()) // tournaments.id → { id, status } of its live tournament
+  const [liveLinks,     setLiveLinks]     = useState(() => new Map()) // tournaments.id → { id, status, currency } of its live tournament
+  const [bankroll,      setBankroll]      = useState(null) // { settings, movements } — null if the tables don't exist yet
   const [loading,       setLoading]       = useState(true)
   const [uploading,     setUploading]     = useState(false)
   const [uploadStatus,  setUploadStatus]  = useState(null)
@@ -614,9 +617,10 @@ export default function Dashboard() {
 
   async function loadTournaments() {
     try {
-      const [data, links] = await Promise.all([fetchTournaments(user.id), fetchLiveIdsByTournamentDbId(user.id)])
+      const [data, links, bank] = await Promise.all([fetchTournaments(user.id), fetchLiveIdsByTournamentDbId(user.id), fetchBankroll(user.id)])
       setTournaments(data)
       setLiveLinks(links)
+      setBankroll(bank)
     } catch (e) {
       console.error(e)
     } finally {
@@ -1029,6 +1033,16 @@ export default function Dashboard() {
           </div>
         ) : (
           <div style={s.listWrap}>
+            {bankroll && (
+              <BankrollStrip
+                userId={user.id}
+                tournaments={tournaments}
+                liveLinks={liveLinks}
+                bankroll={bankroll}
+                onChange={setBankroll}
+                isMobile={isMobile}
+              />
+            )}
             <div style={s.listHeader}>
               <span style={s.listTitle}>{t('dashboard.myTournaments')}</span>
               <span style={s.listCount}>{tournaments.length}</span>
@@ -1092,6 +1106,7 @@ export default function Dashboard() {
                 const isExpanded = hasFilters || expandedDays.has(day)
                 const totalHands = items.reduce((sum, tour) => sum + (tour.hands_count || 0), 0)
                 const playDuration = formatPlayDuration(items)
+                const money = summarize(items, liveLinks, bankroll?.settings)
                 return (
                   <div key={day} id={`day-${day}`} style={{ marginBottom: 6, scrollMarginTop: 78 }}>
                     {/* Session card */}
@@ -1103,6 +1118,12 @@ export default function Dashboard() {
                         </div>
                         {/* Session context menu */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          {money.count > 0 && (
+                            <span style={{ ...s.sessionNet, fontSize: isMobile ? 15 : 17, color: moneyColor(money.net) }}
+                              title={money.converted ? t('dashboard.money.converted') : undefined}>
+                              {money.converted ? '≈ ' : ''}{formatCurrency(money.net, money.currency, { sign: true })}
+                            </span>
+                          )}
                           <div style={{ position: 'relative' }}>
                             <button
                               style={s.menuBtn}
@@ -1148,6 +1169,18 @@ export default function Dashboard() {
                           <span style={s.statLabel}>{t('dashboard.durationLabel')}</span>
                         </div>
                       </div>
+                      {(money.count > 0 || money.unknown > 0 || money.pending > 0) && (
+                        <div style={{ ...s.sessionMoney, fontSize: isMobile ? 11 : 12 }}>
+                          {money.count > 0 && <>
+                            <span>{t('dashboard.money.invested')} <b style={s.sessionMoneyValue}>{formatCurrency(money.invested, money.currency)}</b></span>
+                            <span>{t('dashboard.money.prizes')} <b style={s.sessionMoneyValue}>{formatCurrency(money.prizes, money.currency)}</b></span>
+                            <span>ROI <b style={{ ...s.sessionMoneyValue, color: moneyColor(money.net) }}>{formatRoi(money.roi)}</b></span>
+                            <span>ITM <b style={s.sessionMoneyValue}>{money.cashes}/{money.count}</b></span>
+                          </>}
+                          {money.pending > 0 && <span style={{ color: '#5a8aaa' }}>{t('dashboard.money.pending', { n: money.pending })}</span>}
+                          {money.unknown > 0 && <span style={{ color: '#c09040' }} title={t('dashboard.money.unknownHint')}>{t('dashboard.money.unknown', { n: money.unknown })}</span>}
+                        </div>
+                      )}
                     </div>
 
                     {/* Tournament rows */}
@@ -2188,6 +2221,27 @@ const s = {
     color: '#2a5070',
     letterSpacing: '0.8px',
     textTransform: 'uppercase',
+  },
+  sessionNet: {
+    fontWeight: 900,
+    letterSpacing: '0.2px',
+    whiteSpace: 'nowrap',
+  },
+  sessionMoney: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    columnGap: 16,
+    rowGap: 4,
+    marginTop: 12,
+    paddingTop: 10,
+    borderTop: '1px solid #0e1a28',
+    color: '#3a6080',
+    fontWeight: 700,
+  },
+  sessionMoneyValue: {
+    color: '#a0c0e0',
+    fontWeight: 800,
   },
   statDivider: {
     width: 1,

@@ -789,15 +789,58 @@ export async function fetchLiveIdsByTournamentDbId(userId) {
   try {
     const { data, error } = await supabase
       .from('live_tournaments')
-      .select('id, status, tournament_db_id')
+      .select('id, status, currency, tournament_db_id')
       .eq('user_id', userId)
       .not('tournament_db_id', 'is', null)
     if (error) throw error
-    for (const row of data ?? []) map.set(row.tournament_db_id, { id: row.id, status: row.status })
+    for (const row of data ?? []) map.set(row.tournament_db_id, { id: row.id, status: row.status, currency: row.currency })
   } catch (e) {
     console.warn('fetchLiveIdsByTournamentDbId:', e?.message ?? e)
   }
   return map
+}
+
+// ── Bankroll (needs scripts/migrate-bankroll.sql) ──
+
+// { settings (null until the user sets it up), movements } — null when the tables don't exist yet
+export async function fetchBankroll(userId) {
+  try {
+    const [st, mv] = await Promise.all([
+      supabase.from('bankroll_settings').select('*').eq('user_id', userId).maybeSingle(),
+      supabase.from('bankroll_movements').select('*').eq('user_id', userId).order('date', { ascending: false }).order('created_at', { ascending: false }),
+    ])
+    if (st.error) throw st.error
+    if (mv.error) throw mv.error
+    return { settings: st.data ?? null, movements: mv.data ?? [] }
+  } catch (e) {
+    console.warn('fetchBankroll:', e?.message ?? e)
+    return null
+  }
+}
+
+export async function saveBankrollSettings(userId, settings) {
+  const { data, error } = await supabase
+    .from('bankroll_settings')
+    .upsert({ ...settings, user_id: userId, updated_at: new Date().toISOString() })
+    .select('*')
+    .single()
+  if (error) throw error
+  return data
+}
+
+export async function addBankrollMovement(userId, movement) {
+  const { data, error } = await supabase
+    .from('bankroll_movements')
+    .insert({ ...movement, user_id: userId })
+    .select('*')
+    .single()
+  if (error) throw error
+  return data
+}
+
+export async function deleteBankrollMovement(id) {
+  const { error } = await supabase.from('bankroll_movements').delete().eq('id', id)
+  if (error) throw error
 }
 
 
